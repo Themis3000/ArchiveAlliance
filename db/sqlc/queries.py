@@ -23,6 +23,7 @@ __all__: collections.abc.Sequence[str] = (
     "list_users",
     "search_directives",
     "set_directive_status",
+    "set_directive_type",
     "update_password",
     "update_user",
 )
@@ -123,6 +124,12 @@ VALUES ($6, $7, 'create', (select id from new_directive))
 SET_DIRECTIVE_STATUS: typing.Final[str] = """-- name: SetDirectiveStatus :exec
 UPDATE directives
 SET active = $2
+WHERE id = $1
+"""
+
+SET_DIRECTIVE_TYPE: typing.Final[str] = """-- name: SetDirectiveType :exec
+UPDATE postgres.public.directives
+SET directive_type = $2
 WHERE id = $1
 """
 
@@ -262,6 +269,10 @@ async def add_directive_with_audit(conn: ConnectionLike, *, website: str, select
 
 async def set_directive_status(conn: ConnectionLike, *, id_: int, active: bool) -> None:
     await conn.execute(SET_DIRECTIVE_STATUS, id_, active)
+
+
+async def set_directive_type(conn: ConnectionLike, *, id_: int, directive_type: str) -> None:
+    await conn.execute(SET_DIRECTIVE_TYPE, id_, directive_type)
 
 
 async def add_audit(conn: ConnectionLike, *, user_id: int, note: str | None, action: str, directive: int) -> None:

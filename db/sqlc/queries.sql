@@ -48,6 +48,11 @@ UPDATE directives
 SET active = $2
 WHERE id = $1;
 
+-- name: SetDirectiveType :exec
+UPDATE postgres.public.directives
+SET directive_type = $2
+WHERE id = $1;
+
 -- name: AddAudit :exec
 INSERT INTO audit_log (user_id, note, action, directive)
 VALUES ($1, $2, $3, $4);

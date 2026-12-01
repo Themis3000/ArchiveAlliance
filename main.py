@@ -183,12 +183,24 @@ async def add_directive(jwt: Annotated[dict, Depends(get_active_jwt)],
 async def set_directive_status(jwt: Annotated[dict, Depends(get_active_jwt)],
                                directive_id: Annotated[int, Form()],
                                note: Annotated[str, Form()],
+                               directive_type: Annotated[str, Form()],
                                enabled: Annotated[bool, Form()] = False):
-    action = "enabled" if enabled else "disabled"
     async with conn_utils.get_conn() as conn:
+        directive = await queries.get_directive(conn, id_=directive_id)
         async with conn.transaction():
-            await queries.set_directive_status(conn, id_=directive_id, active=enabled)
-            await queries.add_audit(conn, user_id=int(jwt["user_id"]), note=note, directive=directive_id, action=action)
+            if enabled != directive.active:
+                await queries.set_directive_status(conn, id_=directive_id, active=enabled)
+                action = "enabled" if enabled else "disabled"
+                await queries.add_audit(conn, user_id=int(jwt["user_id"]), note=note, directive=directive_id,
+                                        action=action)
+            if directive_type != directive.directive_type:
+                await queries.set_directive_type(conn, id_=directive_id, directive_type=directive_type)
+                await queries.add_audit(conn,
+                                        user_id=int(jwt["user_id"]),
+                                        note=f"{directive.directive_type} -> {directive_type}: {note}",
+                                        directive=directive_id,
+                                        action="updated directive type")
+
     return RedirectResponse(f"/directives/{directive_id}", status_code=302)
 
 
