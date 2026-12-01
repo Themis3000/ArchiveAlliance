@@ -179,7 +179,7 @@ async def add_directive(jwt: Annotated[dict, Depends(get_active_jwt)],
     return RedirectResponse("/directives", status_code=302)
 
 
-@app.post("/set_directive_status")
+@app.post("/update_directive")
 async def set_directive_status(jwt: Annotated[dict, Depends(get_active_jwt)],
                                directive_id: Annotated[int, Form()],
                                note: Annotated[str, Form()],

@@ -49,12 +49,23 @@
         </tr>
     </table>
 
-    <h3>Change active status:</h3>
-    <form action="/set_directive_status" method="post">
+    <h3>Change directive details:</h3>
+    <form action="/update_directive" method="post">
         <input type="hidden" name="directive_id" value="{{ directive.id_ }}">
         <label>
-            <input type="checkbox" name="enabled">
+            <input type="checkbox" name="enabled" {{ "checked" if directive.active }}>
             Enabled
+        </label>
+        <br>
+        <label>
+            Directive type
+            <select name="directive_type" id="directive_type">
+                <option value="removed_notice" {{ "selected" if directive.directive_type == "removed_notice" }}>removed notice</option>
+                <option value="removed_notice_note" {{ "selected" if directive.directive_type == "removed_notice_note" }}>removed notice (with author note)</option>
+                <option value="do_not_serve" {{ "selected" if directive.directive_type == "do_not_serve" }}>do not serve</option>
+                <option value="no_history" {{ "selected" if directive.directive_type == "no_history" }}>do not serve previous versions</option>
+                <option value="no_restrictions" {{ "selected" if directive.directive_type == "no_restrictions" }}>no restrictions</option>
+            </select>
         </label>
         <br>
         <label>
