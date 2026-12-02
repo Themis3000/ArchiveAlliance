@@ -1,4 +1,5 @@
 CREATE EXTENSION IF NOT EXISTS citext;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE "directives"(
     "id" SERIAL NOT NULL,
@@ -45,3 +46,16 @@ ALTER TABLE
     "audit_log" ADD CONSTRAINT "audit_log_user_foreign" FOREIGN KEY(user_id) REFERENCES "users"("id");
 ALTER TABLE
     "audit_log" ADD CONSTRAINT "audit_log_directive_foreign" FOREIGN KEY("directive") REFERENCES "directives"("id");
+
+create table api_keys
+(
+    id      serial                                 not null
+        constraint api_keys_pk
+            primary key,
+    user_id integer                                not null
+        constraint api_keys_users_id_fk
+            references users,
+    name    varchar(255)                           not null,
+    key     varchar(255) default gen_random_uuid() not null
+);
+
