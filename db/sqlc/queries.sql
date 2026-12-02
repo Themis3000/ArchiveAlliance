@@ -88,3 +88,7 @@ WHERE id = $1;
 UPDATE users
 SET api_key = gen_random_uuid()
 WHERE id = $1;
+
+-- name: GetApiUser :one
+SELECT id, username, super_admin from users
+WHERE api_key = $1 AND enabled = true;

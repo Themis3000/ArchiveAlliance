@@ -24,12 +24,15 @@ CREATE TABLE "users"(
     "username" VARCHAR(255) NOT NULL,
     "password" BYTEA,
     "super_admin" BOOLEAN NOT NULL DEFAULT FALSE,
-    "enabled" BOOLEAN NOT NULL DEFAULT TRUE
+    "enabled" BOOLEAN NOT NULL DEFAULT TRUE,
+    api_key VARCHAR(255) DEFAULT gen_random_uuid() NOT NULL
 );
 ALTER TABLE
     "users" ADD PRIMARY KEY("id");
 CREATE INDEX "users_username_index" ON
     "users"("username");
+create unique index users_api_key_uindex
+    on users (api_key);
 
 
 CREATE TABLE "audit_log"(

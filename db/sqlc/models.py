@@ -50,3 +50,4 @@ class User(pydantic.BaseModel):
     password: memoryview | None
     super_admin: bool
     enabled: bool
+    api_key: str

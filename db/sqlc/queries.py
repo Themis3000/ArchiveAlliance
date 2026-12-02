@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 __all__: collections.abc.Sequence[str] = (
+    "GetApiUserRow",
     "GetDirectiveAuditsRow",
     "ListAuditEntriesRow",
     "QueryResults",
@@ -13,6 +14,7 @@ __all__: collections.abc.Sequence[str] = (
     "add_directive_with_audit",
     "add_user",
     "check_user_enabled",
+    "get_api_user",
     "get_directive",
     "get_directive_audits",
     "get_table_count",
@@ -68,8 +70,16 @@ class GetDirectiveAuditsRow(pydantic.BaseModel):
     username: str | None
 
 
+class GetApiUserRow(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(arbitrary_types_allowed=True)
+
+    id_: int
+    username: str
+    super_admin: bool
+
+
 GET_USER: typing.Final[str] = """-- name: GetUser :one
-SELECT id, username, password, super_admin, enabled FROM users WHERE username = $1
+SELECT id, username, password, super_admin, enabled, api_key FROM users WHERE username = $1
 """
 
 CHECK_USER_ENABLED: typing.Final[str] = """-- name: CheckUserEnabled :one
@@ -77,7 +87,7 @@ SELECT EXISTS(SELECT FROM users WHERE id = $1 AND enabled = true)
 """
 
 LIST_USERS: typing.Final[str] = """-- name: ListUsers :many
-SELECT id, username, password, super_admin, enabled FROM users ORDER BY id
+SELECT id, username, password, super_admin, enabled, api_key FROM users ORDER BY id
 """
 
 ADD_USER: typing.Final[str] = """-- name: AddUser :exec
@@ -177,6 +187,11 @@ SET api_key = gen_random_uuid()
 WHERE id = $1
 """
 
+GET_API_USER: typing.Final[str] = """-- name: GetApiUser :one
+SELECT id, username, super_admin from users
+WHERE api_key = $1 AND enabled = true
+"""
+
 
 class QueryResults[T]:
     __slots__ = ("_args", "_conn", "_cursor", "_decode_hook", "_iterator", "_sql")
@@ -224,7 +239,7 @@ async def get_user(conn: ConnectionLike, *, username: str) -> models.User | None
     row = await conn.fetchrow(GET_USER, username)
     if row is None:
         return None
-    return models.User(id_=row[0], username=row[1], password=memoryview(row[2]) if row[2] is not None else None, super_admin=row[3], enabled=row[4])
+    return models.User(id_=row[0], username=row[1], password=memoryview(row[2]) if row[2] is not None else None, super_admin=row[3], enabled=row[4], api_key=row[5])
 
 
 async def check_user_enabled(conn: ConnectionLike, *, id_: int) -> bool | None:
@@ -236,7 +251,7 @@ async def check_user_enabled(conn: ConnectionLike, *, id_: int) -> bool | None:
 
 def list_users(conn: ConnectionLike) -> QueryResults[models.User]:
     def _decode_hook(row: asyncpg.Record) -> models.User:
-        return models.User(id_=row[0], username=row[1], password=memoryview(row[2]) if row[2] is not None else None, super_admin=row[3], enabled=row[4])
+        return models.User(id_=row[0], username=row[1], password=memoryview(row[2]) if row[2] is not None else None, super_admin=row[3], enabled=row[4], api_key=row[5])
 
     return QueryResults(conn, LIST_USERS, _decode_hook)
 
@@ -320,3 +335,10 @@ async def update_password(conn: ConnectionLike, *, id_: int, password: memoryvie
 
 async def regenerate_api_key(conn: ConnectionLike, *, id_: int) -> None:
     await conn.execute(REGENERATE_API_KEY, id_)
+
+
+async def get_api_user(conn: ConnectionLike, *, api_key: str) -> GetApiUserRow | None:
+    row = await conn.fetchrow(GET_API_USER, api_key)
+    if row is None:
+        return None
+    return GetApiUserRow(id_=row[0], username=row[1], super_admin=row[2])

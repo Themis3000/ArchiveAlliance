@@ -1,6 +1,6 @@
 import datetime
 from typing import Annotated
-from fastapi import FastAPI, Depends, HTTPException, Request, Form, Cookie, Query
+from fastapi import FastAPI, Depends, HTTPException, Request, Form, Cookie, Query, Header
 from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from jwt import InvalidTokenError
@@ -25,7 +25,15 @@ app = FastAPI(lifespan=lifespan)
 templates = Jinja2Templates(directory="templates/")
 
 
-async def get_active_jwt(request: Request, access_token: Annotated[str | None, Cookie()] = None) -> dict:
+async def get_user(request: Request, access_token: Annotated[str | None, Cookie()] = None,
+                   api_key: Annotated[str | None, Header()] = None) -> dict:
+    if api_key is not None:
+        async with conn_utils.get_conn() as conn:
+            user = await queries.get_api_user(conn, api_key=api_key)
+        if user is None:
+            raise HTTPException(status_code=401, detail="Api key is invalid")
+        return {"user_id": user.id_, "username": user.username, "super_admin": user.super_admin, "is_api": True}
+
     if access_token is None:
         raise HTTPException(status_code=401, detail="No JWT token provided")
     try:
@@ -68,7 +76,7 @@ async def forbidden_redirect(request: Request, call_next):
 @app.post("/user/add")
 async def add_user(username: Annotated[str, Form()],
                    password: Annotated[str, Form()],
-                   jwt: Annotated[dict, Depends(get_active_jwt)]):
+                   jwt: Annotated[dict, Depends(get_user)]):
     if not jwt.get("super_admin"):
         raise HTTPException(status_code=403, detail="You must be a super admin to add a new account")
     async with conn_utils.get_conn() as conn:
@@ -80,7 +88,7 @@ async def add_user(username: Annotated[str, Form()],
 async def configure_user(user_id: Annotated[int, Form()],
                          is_super_admin: Annotated[bool, Form()],
                          is_enabled: Annotated[bool, Form()],
-                         jwt: Annotated[dict, Depends(get_active_jwt)]):
+                         jwt: Annotated[dict, Depends(get_user)]):
     if not jwt.get("super_admin"):
         raise HTTPException(status_code=403, detail="You must be a super admin to manage an account")
     async with conn_utils.get_conn() as conn:
@@ -89,7 +97,7 @@ async def configure_user(user_id: Annotated[int, Form()],
 
 
 @app.get("/manage_users")
-async def manage_users(request: Request, jwt: Annotated[dict, Depends(get_active_jwt)]):
+async def manage_users(request: Request, jwt: Annotated[dict, Depends(get_user)]):
     if not jwt.get("super_admin"):
         raise HTTPException(status_code=403, detail="You must be a super admin to access this page")
     async with conn_utils.get_conn() as conn:
@@ -108,19 +116,19 @@ async def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
             user = await auth.authenticate_user(conn, form_data.username, form_data.password)
     except auth.InvalidUsernamePass:
         raise HTTPException(status_code=401, detail="Invalid username/password")
-    jwt_data = {"user_id": user.id_, "username": user.username, "super_admin": user.super_admin}
+    jwt_data = {"user_id": user.id_, "username": user.username, "super_admin": user.super_admin, "is_api": False}
     token = auth.create_access_token(jwt_data)
     return RedirectResponse("/directives", status_code=302,
                             headers={"Set-Cookie": f"access_token={token.access_token}; Secure"})
 
 
 @app.get("/change_password")
-async def change_password_page(jwt: Annotated[dict, Depends(get_active_jwt)]):
+async def change_password_page(jwt: Annotated[dict, Depends(get_user)]):
     return FileResponse("./templates/change_password.html")
 
 
 @app.post("/change_password")
-async def change_password(jwt: Annotated[dict, Depends(get_active_jwt)], new_password: Annotated[str, Form()],
+async def change_password(jwt: Annotated[dict, Depends(get_user)], new_password: Annotated[str, Form()],
                           new_password_repeat: Annotated[str, Form()]):
     if new_password != new_password_repeat:
         raise HTTPException(status_code=400, detail="The two entered passwords do not match!")
@@ -130,7 +138,7 @@ async def change_password(jwt: Annotated[dict, Depends(get_active_jwt)], new_pas
 
 
 @app.get("/directives")
-async def directives_page(request: Request, jwt: Annotated[dict, Depends(get_active_jwt)], page: int = 1,
+async def directives_page(request: Request, jwt: Annotated[dict, Depends(get_user)], page: int = 1,
                           search_term: str | None = None):
     if search_term is not None:
         async with conn_utils.get_conn() as conn:
@@ -158,7 +166,7 @@ async def directives_page(request: Request, jwt: Annotated[dict, Depends(get_act
 
 
 @app.post("/add_directive")
-async def add_directive(jwt: Annotated[dict, Depends(get_active_jwt)],
+async def add_directive(jwt: Annotated[dict, Depends(get_user)],
                         directive_type: Annotated[str, Form()],
                         selector_type: Annotated[str, Form()],
                         selector: Annotated[str, Form()],
@@ -180,7 +188,7 @@ async def add_directive(jwt: Annotated[dict, Depends(get_active_jwt)],
 
 
 @app.post("/update_directive")
-async def set_directive_status(jwt: Annotated[dict, Depends(get_active_jwt)],
+async def set_directive_status(jwt: Annotated[dict, Depends(get_user)],
                                directive_id: Annotated[int, Form()],
                                note: Annotated[str, Form()],
                                directive_type: Annotated[str, Form()],
@@ -205,7 +213,7 @@ async def set_directive_status(jwt: Annotated[dict, Depends(get_active_jwt)],
 
 
 @app.post("/add_audit_note")
-async def add_note_to_directive(jwt: Annotated[dict, Depends(get_active_jwt)],
+async def add_note_to_directive(jwt: Annotated[dict, Depends(get_user)],
                                 directive_id: Annotated[int, Form()],
                                 note: Annotated[str, Form()]):
     async with conn_utils.get_conn() as conn:
@@ -215,7 +223,7 @@ async def add_note_to_directive(jwt: Annotated[dict, Depends(get_active_jwt)],
 
 @app.get("/directives/{directive_id}")
 async def get_directive_page(request: Request,
-                             jwt: Annotated[dict, Depends(get_active_jwt)],
+                             jwt: Annotated[dict, Depends(get_user)],
                              directive_id: int):
     async with conn_utils.get_conn() as conn:
         directive = await queries.get_directive(conn, id_=directive_id)
@@ -230,7 +238,7 @@ async def get_directive_page(request: Request,
 
 
 @app.get("/audit_log")
-async def audit_log_page(request: Request, jwt: Annotated[dict, Depends(get_active_jwt)], page: int = 1):
+async def audit_log_page(request: Request, jwt: Annotated[dict, Depends(get_user)], page: int = 1):
     items_per_page = 100
     offset = (page - 1) * items_per_page
     async with conn_utils.get_conn() as conn:
