@@ -21,6 +21,7 @@ __all__: collections.abc.Sequence[str] = (
     "list_audit_entries",
     "list_directives",
     "list_users",
+    "regenerate_api_key",
     "search_directives",
     "set_directive_status",
     "set_directive_type",
@@ -170,6 +171,12 @@ SET password = $2
 WHERE id = $1
 """
 
+REGENERATE_API_KEY: typing.Final[str] = """-- name: RegenerateApiKey :exec
+UPDATE users
+SET api_key = gen_random_uuid()
+WHERE id = $1
+"""
+
 
 class QueryResults[T]:
     __slots__ = ("_args", "_conn", "_cursor", "_decode_hook", "_iterator", "_sql")
@@ -309,3 +316,7 @@ def get_work_directives(conn: ConnectionLike, *, website: str, work_id: str, aut
 
 async def update_password(conn: ConnectionLike, *, id_: int, password: memoryview | None) -> None:
     await conn.execute(UPDATE_PASSWORD, id_, password)
+
+
+async def regenerate_api_key(conn: ConnectionLike, *, id_: int) -> None:
+    await conn.execute(REGENERATE_API_KEY, id_)
