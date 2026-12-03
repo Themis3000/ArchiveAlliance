@@ -76,8 +76,8 @@ async def forbidden_redirect(request: Request, call_next):
 @app.post("/user/add")
 async def add_user(username: Annotated[str, Form()],
                    password: Annotated[str, Form()],
-                   jwt: Annotated[dict, Depends(get_user)]):
-    if not jwt.get("super_admin"):
+                   user: Annotated[dict, Depends(get_user)]):
+    if not user.get("super_admin"):
         raise HTTPException(status_code=403, detail="You must be a super admin to add a new account")
     async with conn_utils.get_conn() as conn:
         await auth.add_user(conn, username, password)
@@ -88,8 +88,8 @@ async def add_user(username: Annotated[str, Form()],
 async def configure_user(user_id: Annotated[int, Form()],
                          is_super_admin: Annotated[bool, Form()],
                          is_enabled: Annotated[bool, Form()],
-                         jwt: Annotated[dict, Depends(get_user)]):
-    if not jwt.get("super_admin"):
+                         user: Annotated[dict, Depends(get_user)]):
+    if not user.get("super_admin"):
         raise HTTPException(status_code=403, detail="You must be a super admin to manage an account")
     async with conn_utils.get_conn() as conn:
         await queries.update_user(conn, id_=user_id, enabled=is_enabled, super_admin=is_super_admin)
@@ -97,8 +97,8 @@ async def configure_user(user_id: Annotated[int, Form()],
 
 
 @app.get("/manage_users")
-async def manage_users(request: Request, jwt: Annotated[dict, Depends(get_user)]):
-    if not jwt.get("super_admin"):
+async def manage_users(request: Request, user: Annotated[dict, Depends(get_user)]):
+    if not user.get("super_admin"):
         raise HTTPException(status_code=403, detail="You must be a super admin to access this page")
     async with conn_utils.get_conn() as conn:
         users = await queries.list_users(conn)
@@ -123,22 +123,22 @@ async def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
 
 
 @app.get("/change_password")
-async def change_password_page(jwt: Annotated[dict, Depends(get_user)]):
+async def change_password_page(user: Annotated[dict, Depends(get_user)]):
     return FileResponse("./templates/change_password.html")
 
 
 @app.post("/change_password")
-async def change_password(jwt: Annotated[dict, Depends(get_user)], new_password: Annotated[str, Form()],
+async def change_password(user: Annotated[dict, Depends(get_user)], new_password: Annotated[str, Form()],
                           new_password_repeat: Annotated[str, Form()]):
     if new_password != new_password_repeat:
         raise HTTPException(status_code=400, detail="The two entered passwords do not match!")
     async with conn_utils.get_conn() as conn:
-        await auth.update_user_password(conn, user_id=jwt["user_id"], password=new_password)
+        await auth.update_user_password(conn, user_id=user["user_id"], password=new_password)
     return RedirectResponse("/directives", status_code=302)
 
 
 @app.get("/directives")
-async def directives_page(request: Request, jwt: Annotated[dict, Depends(get_user)], page: int = 1,
+async def directives_page(request: Request, user: Annotated[dict, Depends(get_user)], page: int = 1,
                           search_term: str | None = None):
     if search_term is not None:
         async with conn_utils.get_conn() as conn:
@@ -146,7 +146,7 @@ async def directives_page(request: Request, jwt: Annotated[dict, Depends(get_use
         return templates.TemplateResponse(
             request,
             "directives.jinja",
-            context={"directives": directives, "is_super_admin": jwt["super_admin"], "is_search": True}
+            context={"directives": directives, "is_super_admin": user["super_admin"], "is_search": True}
         )
 
     items_per_page = 50
@@ -161,12 +161,12 @@ async def directives_page(request: Request, jwt: Annotated[dict, Depends(get_use
     return templates.TemplateResponse(
         request,
         "directives.jinja",
-        context={"directives": directives, "page": page, "next_page": next_page, "is_super_admin": jwt["super_admin"]}
+        context={"directives": directives, "page": page, "next_page": next_page, "is_super_admin": user["super_admin"]}
     )
 
 
 @app.post("/add_directive")
-async def add_directive(jwt: Annotated[dict, Depends(get_user)],
+async def add_directive(user: Annotated[dict, Depends(get_user)],
                         directive_type: Annotated[str, Form()],
                         selector_type: Annotated[str, Form()],
                         selector: Annotated[str, Form()],
@@ -183,12 +183,12 @@ async def add_directive(jwt: Annotated[dict, Depends(get_user)],
                                                directive_data=directive_data,
                                                applies_to=origin,
                                                note=change_note,
-                                               user_id=int(jwt["user_id"]))
+                                               user_id=int(user["user_id"]))
     return RedirectResponse("/directives", status_code=302)
 
 
 @app.post("/update_directive")
-async def set_directive_status(jwt: Annotated[dict, Depends(get_user)],
+async def set_directive_status(user: Annotated[dict, Depends(get_user)],
                                directive_id: Annotated[int, Form()],
                                note: Annotated[str, Form()],
                                directive_type: Annotated[str, Form()],
@@ -199,12 +199,12 @@ async def set_directive_status(jwt: Annotated[dict, Depends(get_user)],
             if enabled != directive.active:
                 await queries.set_directive_status(conn, id_=directive_id, active=enabled)
                 action = "enabled" if enabled else "disabled"
-                await queries.add_audit(conn, user_id=int(jwt["user_id"]), note=note, directive=directive_id,
+                await queries.add_audit(conn, user_id=int(user["user_id"]), note=note, directive=directive_id,
                                         action=action)
             if directive_type != directive.directive_type:
                 await queries.set_directive_type(conn, id_=directive_id, directive_type=directive_type)
                 await queries.add_audit(conn,
-                                        user_id=int(jwt["user_id"]),
+                                        user_id=int(user["user_id"]),
                                         note=f"{directive.directive_type} -> {directive_type}: {note}",
                                         directive=directive_id,
                                         action="updated directive type")
@@ -213,17 +213,17 @@ async def set_directive_status(jwt: Annotated[dict, Depends(get_user)],
 
 
 @app.post("/add_audit_note")
-async def add_note_to_directive(jwt: Annotated[dict, Depends(get_user)],
+async def add_note_to_directive(user: Annotated[dict, Depends(get_user)],
                                 directive_id: Annotated[int, Form()],
                                 note: Annotated[str, Form()]):
     async with conn_utils.get_conn() as conn:
-        await queries.add_audit(conn, user_id=int(jwt["user_id"]), note=note, directive=directive_id, action="note")
+        await queries.add_audit(conn, user_id=int(user["user_id"]), note=note, directive=directive_id, action="note")
     return RedirectResponse(f"/directives/{directive_id}", status_code=302)
 
 
 @app.get("/directives/{directive_id}")
 async def get_directive_page(request: Request,
-                             jwt: Annotated[dict, Depends(get_user)],
+                             user: Annotated[dict, Depends(get_user)],
                              directive_id: int):
     async with conn_utils.get_conn() as conn:
         directive = await queries.get_directive(conn, id_=directive_id)
@@ -238,7 +238,7 @@ async def get_directive_page(request: Request,
 
 
 @app.get("/audit_log")
-async def audit_log_page(request: Request, jwt: Annotated[dict, Depends(get_user)], page: int = 1):
+async def audit_log_page(request: Request, user: Annotated[dict, Depends(get_user)], page: int = 1):
     items_per_page = 100
     offset = (page - 1) * items_per_page
     async with conn_utils.get_conn() as conn:
@@ -251,6 +251,17 @@ async def audit_log_page(request: Request, jwt: Annotated[dict, Depends(get_user
         request,
         "audit_log.jinja",
         context={"audit_log": audit_log, "page": page, "next_page": next_page}
+    )
+
+
+@app.get("/manage_api_key")
+async def manage_api_key_page(request: Request, user: Annotated[dict, Depends(get_user)]):
+    async with conn_utils.get_conn() as conn:
+        full_user = await queries.get_user_by_id(conn, id_=user["user_id"])
+    return templates.TemplateResponse(
+        request,
+        "manage_api_key.jinja",
+        context={"api_key": full_user.api_key}
     )
 
 # Matches display names using a pseud on ao3, for example "hotdog (Themis3000)" would match, and "Themis3000" would be

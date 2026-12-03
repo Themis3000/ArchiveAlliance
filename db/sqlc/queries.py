@@ -19,6 +19,7 @@ __all__: collections.abc.Sequence[str] = (
     "get_directive_audits",
     "get_table_count",
     "get_user",
+    "get_user_by_id",
     "get_work_directives",
     "list_audit_entries",
     "list_directives",
@@ -80,6 +81,10 @@ class GetApiUserRow(pydantic.BaseModel):
 
 GET_USER: typing.Final[str] = """-- name: GetUser :one
 SELECT id, username, password, super_admin, enabled, api_key FROM users WHERE username = $1
+"""
+
+GET_USER_BY_ID: typing.Final[str] = """-- name: GetUserById :one
+SELECT id, username, password, super_admin, enabled, api_key FROM users WHERE id = $1
 """
 
 CHECK_USER_ENABLED: typing.Final[str] = """-- name: CheckUserEnabled :one
@@ -237,6 +242,13 @@ class QueryResults[T]:
 
 async def get_user(conn: ConnectionLike, *, username: str) -> models.User | None:
     row = await conn.fetchrow(GET_USER, username)
+    if row is None:
+        return None
+    return models.User(id_=row[0], username=row[1], password=memoryview(row[2]) if row[2] is not None else None, super_admin=row[3], enabled=row[4], api_key=row[5])
+
+
+async def get_user_by_id(conn: ConnectionLike, *, id_: int) -> models.User | None:
+    row = await conn.fetchrow(GET_USER_BY_ID, id_)
     if row is None:
         return None
     return models.User(id_=row[0], username=row[1], password=memoryview(row[2]) if row[2] is not None else None, super_admin=row[3], enabled=row[4], api_key=row[5])
