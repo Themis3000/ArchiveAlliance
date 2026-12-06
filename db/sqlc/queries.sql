@@ -43,8 +43,8 @@ WITH new_directive AS (
     VALUES ($1, $2, $3, $4, $5, sqlc.arg(applies_to))
     RETURNING id
 )
-INSERT INTO audit_log (user_id, note, action, directive)
-VALUES ($6, $7, 'create', (select id from new_directive));
+INSERT INTO audit_log (user_id, note, action, directive, api)
+VALUES ($6, $7, 'create', (select id from new_directive), sqlc.arg(api));
 
 -- name: SetDirectiveStatus :exec
 UPDATE directives
@@ -57,8 +57,8 @@ SET directive_type = $2
 WHERE id = $1;
 
 -- name: AddAudit :exec
-INSERT INTO audit_log (user_id, note, action, directive)
-VALUES ($1, $2, $3, $4);
+INSERT INTO audit_log (user_id, note, action, directive, api)
+VALUES ($1, $2, $3, $4, $5);
 
 -- name: GetDirectiveAudits :many
 SELECT a.id, a.action, a.note, a.user_id, a.time, u.username FROM audit_log a

@@ -183,7 +183,8 @@ async def add_directive(user: Annotated[dict, Depends(get_user)],
                                                directive_data=directive_data,
                                                applies_to=origin,
                                                note=change_note,
-                                               user_id=int(user["user_id"]))
+                                               user_id=int(user["user_id"]),
+                                               api=user["is_api"])
     return RedirectResponse("/directives", status_code=302)
 
 
@@ -200,14 +201,14 @@ async def set_directive_status(user: Annotated[dict, Depends(get_user)],
                 await queries.set_directive_status(conn, id_=directive_id, active=enabled)
                 action = "enabled" if enabled else "disabled"
                 await queries.add_audit(conn, user_id=int(user["user_id"]), note=note, directive=directive_id,
-                                        action=action)
+                                        action=action, api=user["is_api"])
             if directive_type != directive.directive_type:
                 await queries.set_directive_type(conn, id_=directive_id, directive_type=directive_type)
                 await queries.add_audit(conn,
                                         user_id=int(user["user_id"]),
                                         note=f"{directive.directive_type} -> {directive_type}: {note}",
                                         directive=directive_id,
-                                        action="updated directive type")
+                                        action="updated directive type", api=user["is_api"])
 
     return RedirectResponse(f"/directives/{directive_id}", status_code=302)
 
@@ -217,7 +218,8 @@ async def add_note_to_directive(user: Annotated[dict, Depends(get_user)],
                                 directive_id: Annotated[int, Form()],
                                 note: Annotated[str, Form()]):
     async with conn_utils.get_conn() as conn:
-        await queries.add_audit(conn, user_id=int(user["user_id"]), note=note, directive=directive_id, action="note")
+        await queries.add_audit(conn, user_id=int(user["user_id"]), note=note, directive=directive_id, action="note",
+                                api=user["is_api"])
     return RedirectResponse(f"/directives/{directive_id}", status_code=302)
 
 

@@ -130,11 +130,11 @@ ORDER BY id DESC
 ADD_DIRECTIVE_WITH_AUDIT: typing.Final[str] = """-- name: AddDirectiveWithAudit :exec
 WITH new_directive AS (
     INSERT INTO directives (website, selector_type, selector, directive_type, directive_data, applies_to)
-    VALUES ($1, $2, $3, $4, $5, $8)
+    VALUES ($1, $2, $3, $4, $5, $9)
     RETURNING id
 )
-INSERT INTO audit_log (user_id, note, action, directive)
-VALUES ($6, $7, 'create', (select id from new_directive))
+INSERT INTO audit_log (user_id, note, action, directive, api)
+VALUES ($6, $7, 'create', (select id from new_directive), $8)
 """
 
 SET_DIRECTIVE_STATUS: typing.Final[str] = """-- name: SetDirectiveStatus :exec
@@ -150,8 +150,8 @@ WHERE id = $1
 """
 
 ADD_AUDIT: typing.Final[str] = """-- name: AddAudit :exec
-INSERT INTO audit_log (user_id, note, action, directive)
-VALUES ($1, $2, $3, $4)
+INSERT INTO audit_log (user_id, note, action, directive, api)
+VALUES ($1, $2, $3, $4, $5)
 """
 
 GET_DIRECTIVE_AUDITS: typing.Final[str] = """-- name: GetDirectiveAudits :many
@@ -297,8 +297,8 @@ def search_directives(conn: ConnectionLike, *, selector: str) -> QueryResults[mo
     return QueryResults(conn, SEARCH_DIRECTIVES, _decode_hook, selector)
 
 
-async def add_directive_with_audit(conn: ConnectionLike, *, website: str, selector_type: str, selector: str, directive_type: str, directive_data: str | None, user_id: int, note: str | None, applies_to: str) -> None:
-    await conn.execute(ADD_DIRECTIVE_WITH_AUDIT, website, selector_type, selector, directive_type, directive_data, user_id, note, applies_to)
+async def add_directive_with_audit(conn: ConnectionLike, *, website: str, selector_type: str, selector: str, directive_type: str, directive_data: str | None, user_id: int, note: str | None, api: bool, applies_to: str) -> None:
+    await conn.execute(ADD_DIRECTIVE_WITH_AUDIT, website, selector_type, selector, directive_type, directive_data, user_id, note, api, applies_to)
 
 
 async def set_directive_status(conn: ConnectionLike, *, id_: int, active: bool) -> None:
@@ -309,8 +309,8 @@ async def set_directive_type(conn: ConnectionLike, *, id_: int, directive_type: 
     await conn.execute(SET_DIRECTIVE_TYPE, id_, directive_type)
 
 
-async def add_audit(conn: ConnectionLike, *, user_id: int, note: str | None, action: str, directive: int) -> None:
-    await conn.execute(ADD_AUDIT, user_id, note, action, directive)
+async def add_audit(conn: ConnectionLike, *, user_id: int, note: str | None, action: str, directive: int, api: bool) -> None:
+    await conn.execute(ADD_AUDIT, user_id, note, action, directive, api)
 
 
 def get_directive_audits(conn: ConnectionLike, *, directive: int) -> QueryResults[GetDirectiveAuditsRow]:

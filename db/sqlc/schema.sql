@@ -41,7 +41,8 @@ CREATE TABLE "audit_log"(
     "directive" INTEGER NOT NULL,
     "action" VARCHAR(255) NOT NULL,
     "note" TEXT NULL,
-    "time" TIMESTAMP DEFAULT now() NOT NULL
+    "time" TIMESTAMP DEFAULT now() NOT NULL,
+    "api" BOOLEAN NOT NULL
 );
 ALTER TABLE
     "audit_log" ADD PRIMARY KEY("id");

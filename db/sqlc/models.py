@@ -27,6 +27,7 @@ class AuditLog(pydantic.BaseModel):
     action: str
     note: str | None
     time: datetime.datetime
+    api: bool
 
 
 class Directive(pydantic.BaseModel):
