@@ -50,19 +50,6 @@ async def get_user(request: Request, access_token: Annotated[str | None, Cookie(
     return jwt_data
 
 
-def generate_appropriate_response(user: dict, redirect_page: str, status: int):
-    """
-    Because the same endpoints are by both the api and the frontend, the type of response returned needs to vary between
-    being an actual status of the action taken or a redirect to the proper page. Depending on if the user is interfacing
-    on a browser or through the api.
-
-    This generates the appropriate response based on those two cases.
-    """
-    if user["is_api"]:
-        return Response(status_code=status)
-    return RedirectResponse(url=redirect_page, status_code=302)
-
-
 @app.middleware("http")
 async def refresh_jwt(request: Request, call_next):
     response = await call_next(request)
@@ -79,14 +66,23 @@ async def refresh_jwt(request: Request, call_next):
 
 
 @app.middleware("http")
-async def forbidden_redirect(request: Request, call_next):
+async def redirect_rewriter(request: Request, call_next):
+    """Rewrites the response of certain requests to be a redirect when appropriate"""
     response = await call_next(request)
+
     if request.state.api:
         return response
+
     if response.status_code == 401:
         if request.url.path == "/login":
             return response
         return RedirectResponse("/login.html", status_code=302)
+
+    content_type = request.headers.get("Content-Type")
+    referer = request.headers.get("Referer", "/directives")
+    if content_type in ["application/x-www-form-urlencoded", "multipart/form-data"]:
+        return RedirectResponse(referer, status_code=302)
+
     return response
 
 
@@ -98,7 +94,7 @@ async def add_user(username: Annotated[str, Form()],
         raise HTTPException(status_code=403, detail="You must be a super admin to add a new account")
     async with conn_utils.get_conn() as conn:
         await auth.add_user(conn, username, password)
-    return generate_appropriate_response(user, "/manage_users", 201)
+    return Response(status_code=201)
 
 
 @app.post("/user/configure")
@@ -110,7 +106,7 @@ async def configure_user(user_id: Annotated[int, Form()],
         raise HTTPException(status_code=403, detail="You must be a super admin to manage an account")
     async with conn_utils.get_conn() as conn:
         await queries.update_user(conn, id_=user_id, enabled=is_enabled, super_admin=is_super_admin)
-    return generate_appropriate_response(user, "/manage_users", status=200)
+    return Response(status_code=200)
 
 
 @app.get("/manage_users")
@@ -151,7 +147,7 @@ async def change_password(user: Annotated[dict, Depends(get_user)], new_password
         raise HTTPException(status_code=400, detail="The two entered passwords do not match!")
     async with conn_utils.get_conn() as conn:
         await auth.update_user_password(conn, user_id=user["user_id"], password=new_password)
-    return generate_appropriate_response(user, "/directives", status=200)
+    return Response(status_code=200)
 
 
 @app.get("/directives")
@@ -202,7 +198,7 @@ async def add_directive(user: Annotated[dict, Depends(get_user)],
                                                note=change_note,
                                                user_id=int(user["user_id"]),
                                                api=user["is_api"])
-    return generate_appropriate_response(user, "/directives", 201)
+    return Response(status_code=201)
 
 
 @app.post("/update_directive")
@@ -227,7 +223,7 @@ async def set_directive_status(user: Annotated[dict, Depends(get_user)],
                                         directive=directive_id,
                                         action="updated directive type", api=user["is_api"])
 
-    return generate_appropriate_response(user, f"/directives/{directive_id}", status=200)
+    return Response(status_code=200)
 
 
 @app.post("/add_audit_note")
@@ -237,7 +233,7 @@ async def add_note_to_directive(user: Annotated[dict, Depends(get_user)],
     async with conn_utils.get_conn() as conn:
         await queries.add_audit(conn, user_id=int(user["user_id"]), note=note, directive=directive_id, action="note",
                                 api=user["is_api"])
-    return generate_appropriate_response(user, f"/directives/{directive_id}", status=201)
+    return Response(status_code=201)
 
 
 @app.get("/directives/{directive_id}")
@@ -288,7 +284,7 @@ async def manage_api_key_page(request: Request, user: Annotated[dict, Depends(ge
 async def update_api_key(user: Annotated[dict, Depends(get_user)]):
     async with conn_utils.get_conn() as conn:
         await queries.regenerate_api_key(conn, id_=user["user_id"])
-    return generate_appropriate_response(user, "/manage_api_key", status=200)
+    return Response(status_code=200)
 
 # Matches display names using a pseud on ao3, for example "hotdog (Themis3000)" would match, and "Themis3000" would be
 # part of group 1
