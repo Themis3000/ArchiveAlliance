@@ -1,11 +1,11 @@
 import datetime
-from typing import Annotated
+from typing import Annotated, List
 from fastapi import FastAPI, Depends, HTTPException, Request, Form, Cookie, Query, Header
 from fastapi.responses import RedirectResponse, FileResponse, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from jwt import InvalidTokenError
 from db import auth, connection_utils
-from db.sqlc import queries
+from db.sqlc import queries, models
 from contextlib import asynccontextmanager
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
@@ -295,6 +295,18 @@ async def update_api_key(user: Annotated[dict, Depends(get_user)]):
 # Matches display names using a pseud on ao3, for example "hotdog (Themis3000)" would match, and "Themis3000" would be
 # part of group 1
 author_name_re = re.compile(r".+\((.+)\)")
+
+
+@app.get("/api/get_all_directives")
+async def get_all_directives(user: Annotated[dict, Depends(get_user)], page: int = 1,
+                             items_per_page: int = 500) -> List[models.Directive]:
+    page_limit = 1000
+    if items_per_page > page_limit:
+        raise HTTPException(status_code=400, detail=f"At most, you may have {page_limit} items per page")
+    offset = (page - 1) * items_per_page
+    async with conn_utils.get_conn() as conn:
+        directives = list(await queries.list_directives(conn, limit=items_per_page, offset=offset))
+    return directives
 
 
 @app.get("/api/check_ao3_work_status")
