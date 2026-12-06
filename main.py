@@ -266,6 +266,13 @@ async def manage_api_key_page(request: Request, user: Annotated[dict, Depends(ge
         context={"api_key": full_user.api_key}
     )
 
+
+@app.post("/update_api_key")
+async def update_api_key(user: Annotated[dict, Depends(get_user)]):
+    async with conn_utils.get_conn() as conn:
+        await queries.regenerate_api_key(conn, id_=user["user_id"])
+    return RedirectResponse("/manage_api_key", status_code=302)
+
 # Matches display names using a pseud on ao3, for example "hotdog (Themis3000)" would match, and "Themis3000" would be
 # part of group 1
 author_name_re = re.compile(r".+\((.+)\)")

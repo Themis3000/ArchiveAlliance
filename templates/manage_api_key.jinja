@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Manage api key</title>
+</head>
+<body>
+    <h1>Manage your api key</h1>
+    <p>Your api key: <b>{{ api_key }}</b></p>
+    <form action="/update_api_key" method="post">
+        <input type="submit" value="Regenerate api key">
+    </form>
+</body>
+</html>
