@@ -27,6 +27,8 @@ templates = Jinja2Templates(directory="templates/")
 
 async def get_user(request: Request, access_token: Annotated[str | None, Cookie()] = None,
                    api_key: Annotated[str | None, Header()] = None) -> dict:
+    request.state.auth_attempt = True
+
     if api_key is not None:
         request.state.api = True
         async with conn_utils.get_conn() as conn:
@@ -68,7 +70,11 @@ async def refresh_jwt(request: Request, call_next):
 @app.middleware("http")
 async def redirect_rewriter(request: Request, call_next):
     """Rewrites the response of certain requests to be a redirect when appropriate"""
+    request.state.auth_attempt = False
     response = await call_next(request)
+
+    if not request.state.auth_attempt:
+        return response
 
     if request.state.api:
         return response
