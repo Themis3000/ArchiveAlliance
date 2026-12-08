@@ -322,7 +322,7 @@ async def check_work_status(work_id: int, authors: Annotated[list[str], Query()]
 
     authorized = True
     for directive in directives:
-        if directive.directive_type in ["removed_notice", "removed_notice_note", "do_not_serve"]:
+        if directive.directive_type in ["removed_notice", "removed_notice_note", "do_not_serve", "remove_before_date"]:
             authorized = False
             continue
         if directive.directive_type == "no_restrictions":

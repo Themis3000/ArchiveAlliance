@@ -64,6 +64,7 @@
                 <option value="removed_notice_note" {{ "selected" if directive.directive_type == "removed_notice_note" }}>removed notice (with author note)</option>
                 <option value="do_not_serve" {{ "selected" if directive.directive_type == "do_not_serve" }}>do not serve</option>
                 <option value="no_history" {{ "selected" if directive.directive_type == "no_history" }}>do not serve previous versions</option>
+                <option value="remove_before_date" {{ "selected" if directive.directive_type == "remove_before_date" }}>remove versions before date</option>
                 <option value="no_restrictions" {{ "selected" if directive.directive_type == "no_restrictions" }}>no restrictions</option>
             </select>
         </label>
